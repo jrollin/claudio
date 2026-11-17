@@ -56,23 +56,32 @@ Engineering craft plugin for Claude Code: TDD discipline, skill testing, doc/cod
   - maps the context first (trigger, frequency, runtime, data, downstream,
     consumers, existing signals)
   - challenges what the PR adds or worsens, plus pre-existing problems that limit
-    its stated goal, one challenge per pattern
-  - sizes it with source-tagged volumes (`measured`, `stated`, `derived`,
-    `unknown`), queried from a connected observability tool when available
+    its stated goal, one challenge per pattern and per root cause
+  - sizes it with source-tagged volumes (`measured`, `enforced`, `claimed`,
+    `documented`, `derived`, `unknown`), queried from a connected observability
+    tool when available (aggregates only)
+  - reads a production database only after asking for each batch, metadata only
+    (planner statistics, plain `EXPLAIN`), on a replica or a read-only session
   - turns a volume that stays unknown into a threshold ("above N, X happens"),
     never an invented number
   - questions the change through 8 lenses: volumetry, scalability, performance,
     monitoring, failure modes, data lifecycle, cost, alternatives
   - maps every new behavior to the signal that proves it works and the alert
-    that fires when it fails
-  - names antipatterns (why here, when acceptable) and missing best practices
-    (why here, how, cost)
-  - ranks at most 8 challenges by horizon (`now`, `10x`, `later`), zero is valid
+    that fires when it fails (`covered`, `partial`, `missing`, `unknown`)
+  - names antipatterns (when acceptable) and missing best practices (how, cost)
+  - tries to disprove each challenge (bound, mitigation, precondition, relevance)
+    and tags it confirmed or conditional
+  - rates each challenge by risk and impact (emoji severity), and places it on a
+    horizon (`now`, `volume unknown`, `10x`, `later`)
+  - keeps at most 8 challenges, highest severity first, and at most 3 open
+    questions, zero is valid
+  - carries items still open from an earlier challenge review without re-posting them
   - stops early on a PR with no runtime impact
-  - posts one review comment only after an explicit `post` command
-  - `SKILL.md`: stance, context map, volumes, challenge checks, validation and posting.
+  - posts one review comment only after an explicit `post` command and a
+    freshness check
+  - `SKILL.md`: stance, context map, volumes, grouping, disproof, rating, validation and posting.
   - `references/lenses.md`: the 8 lenses, with questions and code signals.
-  - `references/report-template.md`: writing rules, Monitoring status, local report, draft comment.
+  - `references/report-template.md`: writing rules, Monitoring status and failure kinds, local report, draft comment.
 
 - **`verify-findings`**: check findings a review agent already produced, before acting on them.
   - normalizes each finding into a neutral claim (defect and location, no impact) tagged
