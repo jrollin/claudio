@@ -20,7 +20,9 @@ comments the user approves before anything reaches GitHub.
 
 **Never post, reply, or edit anything on GitHub without explicit approval in the current turn.**
 
-- Approval is a command naming what to post (`post all`, `post 1,3`), not "looks good" or "ok".
+- Approval is one of:
+  - a command naming what to post (`post all`, `post 1,3`), not "looks good" or "ok"
+  - `Post` picked in the step 5 confirm question, never the item selection before it
 - Approval covers only the numbered items named, in that turn. A later change re-requires it.
 - Never resolve a thread, approve, or request changes. The user does that.
 
@@ -328,7 +330,26 @@ you**, never to the summary.
 
 ### 5. Validate
 
-Stop and wait. The user answers with:
+Show the full report first: the questions below never replace it.
+
+With `AskUserQuestion` available, ask in two calls. Picking items is not approval: only `Post`
+in the confirm question is.
+
+1. Select which numbered items to post.
+   - Each section (description, open threads, new findings) with 4 items or fewer: one
+     multiSelect question per section, one option per item.
+     - Label: `#<n> <severity emoji> <title>`, at most 5 words.
+     - Description: the draft's first line.
+   - Any section over 4 items: one single-select question instead, with presets `All`,
+     `Confirmed only`, `High and above`, `None`.
+     - Item numbers like `1,3,5` go through Other.
+2. Rebuild the summary from the selection, then confirm with one single-select question.
+   - `Post`: its preview is the exact payload (summary body, then each inline `path:line` and
+     reply target with its draft). Picking it approves that payload only.
+   - `Edit a draft`: stop, ask for `edit N: <new text>` in chat, then confirm again.
+   - `Cancel`: post nothing.
+
+Without `AskUserQuestion`, or when the user types instead, stop and wait for a text command:
 
 - `post all` / `post 1,3,5` / `post summary`
 - `edit 2: <new text>`, then show the edited draft again
@@ -337,12 +358,13 @@ Stop and wait. The user answers with:
 The summary counts and cites only findings that reach the PR, in the same review or earlier.
 Rebuild it (severity counts, verdict, references to inline comments) and show it again:
 
-- after a `drop`
+- after a `drop`, or a selection that leaves items out
 - when a `post` names the summary but leaves some findings unposted
 
-A changed summary needs a new `post`.
+A changed summary needs a new `post` or a new confirm.
 
-Nothing else is a posting instruction. If unsure, ask.
+Nothing else is a posting instruction. A question left unanswered, dismissed, or answered
+ambiguously posts nothing. If unsure, ask.
 
 ### 6. Post
 
@@ -375,6 +397,8 @@ ask whether to fold it into the summary. Report the URL of the review and of eac
 ## Red flags
 
 - Posting, replying, or resolving anything without an explicit `post` command this turn.
+- Posting on the item selection alone, without `Post` in the confirm question.
+- Posting a payload that differs from the one previewed in the confirm question.
 - Writing the intent after reading the title, body, or comments.
 - Posting the description score.
 - Marking a thread "addressed" without reading the code at `headRefOid`.
