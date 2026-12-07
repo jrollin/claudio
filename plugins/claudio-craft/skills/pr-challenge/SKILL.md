@@ -25,7 +25,9 @@ dependency, a failure, a cost.
 
 **Never post anything on GitHub without explicit approval in the current turn.**
 
-- Approval is a command naming what to post (`post all`, `post 1,3`), not "looks good" or "ok".
+- Approval is one of:
+  - a command naming what to post (`post all`, `post 1,3`), not "looks good" or "ok"
+  - `Post` picked in the step 6 confirm question, never the item selection before it
 - A later change to the draft re-requires it.
 - Never approve, request changes, or resolve threads. The user does that.
 
@@ -320,16 +322,38 @@ Build the report from `references/report-template.md`: local report, then draft 
 
 ### 6. Validate
 
-Stop and wait. The user answers with:
+Show the full report first: the questions below never replace it.
+
+With `AskUserQuestion` available, ask in two calls. Picking items is not approval: only `Post`
+in the confirm question is.
+
+1. Select which numbered items to post.
+   - Open questions: one multiSelect question, one option per item.
+     - Label: `#<n> <title>`, at most 5 words.
+     - Description: the question's first line.
+   - Challenges, 4 or fewer: one multiSelect question, one option per item.
+     - Label: `#<n> <severity emoji> <title>`, at most 5 words.
+     - Description: the horizon, then the challenge's first line.
+   - Challenges, over 4: one single-select question instead, with presets `All`,
+     `Confirmed only`, `High and above`, `None`.
+     - Item numbers like `1,3,5` go through Other.
+2. Rebuild the draft comment from the selection, then confirm with one single-select question.
+   - `Post`: its preview is the exact draft comment, header, numbers table, and Monitoring table
+     included. Picking it approves that draft only.
+   - `Edit an item`: stop, ask for `edit N: <new text>` in chat, then confirm again.
+   - `Cancel`: post nothing.
+
+Without `AskUserQuestion`, or when the user types instead, stop and wait for a text command:
 
 - `post all` or `post 1,3,5` (only those items)
 - `edit 2: <new text>`
 - `drop 4`
 
-After an edit, a drop, or a partial `post`, rebuild the draft comment and show it again. A
-changed draft needs a new `post`.
+After an edit, a drop, a partial `post`, or a selection that leaves items out, rebuild the draft
+comment and show it again. A changed draft needs a new `post` or a new confirm.
 
-Nothing else is a posting instruction. If unsure, ask.
+Nothing else is a posting instruction. A question left unanswered, dismissed, or answered
+ambiguously posts nothing. If unsure, ask.
 
 ### 7. Post
 
@@ -364,6 +388,8 @@ Report the review URL.
 ## Red flags
 
 - Posting without an explicit `post` command this turn.
+- Posting on the item selection alone, without `Post` in the confirm question.
+- Posting a draft that differs from the one previewed in the confirm question.
 - A challenge about correctness, style, or naming.
 - A challenge about a pre-existing problem the PR neither worsens nor depends on for its goal.
 - One challenge per line where one pattern explains them all.
