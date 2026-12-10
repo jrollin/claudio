@@ -1,6 +1,6 @@
 ---
 name: verify-adversary
-description: Adversary dispatched by the verify-findings skill only. Receives a list of neutral claims about code (location and defect, no reasoning) and returns a verdict per claim with path:line evidence, searching for counter-evidence first. Read-only by construction (Read, Glob, Grep). NOT for direct review requests (use the *-review agents) and NOT for verifying findings on its own (use the verify-findings skill, which briefs this agent and checks its output).
+description: Adversary dispatched by the verify-findings and pr-review skills only. Receives a list of neutral claims about code (location and defect, no reasoning) and returns a verdict per claim with path:line evidence, searching for counter-evidence first. Read-only by construction (Read, Glob, Grep). NOT for direct review requests (use the *-review agents) and NOT for verifying findings on its own (use the verify-findings skill, which briefs this agent and checks its output).
 tools: Read, Glob, Grep
 model: sonnet
 ---

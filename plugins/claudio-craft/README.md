@@ -35,21 +35,25 @@ Engineering craft plugin for Claude Code: TDD discipline, skill testing, doc/cod
   hand back at "ready to commit" with draft replies.
   - `SKILL.md` — scope resolution, classification table, workflow, red flags.
 
-- **`pr-review`**: review someone else's pull request. Reads the code from a
+- **`pr-review`**: review someone else's pull request. Stops on a closed or merged
+  PR and asks before reviewing a draft. Reads the code from a
   detached worktree at the PR head when a local clone exists (API otherwise),
   writes the intent it understands from the diff before reading the description, then
   scores the description against it (1 to 5, main gap), and drafts a comment asking for a
   clearer description at 3 or below. Checks each unresolved thread
   against the code (addressed / not addressed / unclear),
-  reviews the diff, tries to disprove each finding (reachability, guards, tests, relevance)
-  and tags it confirmed (drafted as a claim) or plausible (drafted as a question),
+  reviews the diff, including the `CLAUDE.md` / `AGENTS.md` rules scoped to each changed
+  file (flagged only with the rule quoted). Tries to disprove each finding (reachability,
+  guards, tests, relevance), through a `verify-adversary` agent when the user accepts and a
+  worktree exists, and tags it confirmed (drafted as a claim) or plausible (drafted as a question),
   and drops findings an existing thread already covers (a resolved
   thread whose concern still holds is surfaced, not dropped). Asks before running code
   from a fork, and installs with lifecycle scripts disabled. Drafts severity-tagged findings
-  (emoji severity, risk, impact, fix, repro when run). Posts inline
+  (emoji severity, risk, impact, fix, repro when run, a committable suggestion when 5
+  lines or fewer fix it entirely, head-pinned permalinks for code outside the diff). Posts inline
   comments and the summary as one review, plus thread replies, only after an
   explicit `post` command naming the approved items and a freshness check.
-  - `SKILL.md`: iron rule, code source, blind intent and description score, thread re-review, finding verification, dedupe, report layout, validation and posting.
+  - `SKILL.md`: iron rule, eligibility, code source, repository rules, blind intent and description score, thread re-review, finding verification, dedupe, report layout, validation and posting.
 
 - **`pr-challenge`**: challenge a pull request as an architect. Assumes the code
   is correct and asks whether it holds in production:
@@ -156,8 +160,8 @@ individually, or fan them out in parallel for a full-spectrum review.
 
 **Internal agents**: dispatched by a skill, not by a user request.
 
-- **`verify-adversary`**: dispatched by `verify-findings`. Gets neutral claims, looks for
-  counter-evidence first, and returns a verdict per claim with the evidence its kind requires.
+- **`verify-adversary`**: dispatched by `verify-findings` and `pr-review`. Gets neutral
+  claims, looks for counter-evidence first, and returns a verdict per claim with the evidence its kind requires.
   Tools are Read, Glob, and Grep only, so it cannot edit or run code.
 
 ## Install
@@ -313,7 +317,7 @@ claudio-craft/
     quality-review.md
     documentation-review.md
     test-review.md
-    verify-adversary.md      # internal, dispatched by verify-findings
+    verify-adversary.md      # internal, dispatched by verify-findings and pr-review
   tests/
     eval.sh                  # routing eval harness (agent descriptions)
     golden_examples.yaml     # 16 routing scenarios

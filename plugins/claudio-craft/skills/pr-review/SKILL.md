@@ -42,9 +42,14 @@ comments the user approves before anything reaches GitHub.
 ### 1. Gather
 
 ```bash
-gh pr view <pr> -R <owner>/<repo> --json number,author,headRefOid,baseRefName,isCrossRepository,url
+gh pr view <pr> -R <owner>/<repo> --json number,author,state,isDraft,headRefOid,baseRefName,isCrossRepository,url
 gh pr diff <pr> -R <owner>/<repo>
 ```
+
+Eligibility:
+
+- `state` is `CLOSED` or `MERGED`: stop and say so.
+- `isDraft`: ask whether to review it anyway.
 
 Record `headRefOid`: every file read and every inline comment is anchored to it.
 
@@ -156,6 +161,15 @@ Without a clone, or if the fetch fails, read each file through the API:
 gh api "repos/<owner>/<repo>/contents/<path>?ref=<headRefOid>" -H "Accept: application/vnd.github.raw"
 ```
 
+#### Repository rules
+
+List the `CLAUDE.md` and `AGENTS.md` files at `headRefOid`:
+
+- the root one
+- one in each parent directory of a changed file
+
+A rule applies only to files under its own directory.
+
 ### 2. Re-review open threads
 
 Resolved threads are skipped here and kept for dedupe in step 3. Bot threads are re-reviewed like
@@ -194,6 +208,10 @@ One pass over the diff, in this order:
 - Docs: README, specs, or inline docs left stale by the change
 - Facts: claims about an external system (a schema, an index, an API, a count) checked against
   the live source when one read confirms them
+- Repository rules: a change that breaks a rule from step 1 scoped to its file
+  - Quote the exact rule in the finding, or drop it.
+  - Skip instructions about the agent's own process (asking before editing, tone).
+  - Skip a rule silenced in the code (a lint ignore comment) or enforced by a linter.
 
 Rules:
 
@@ -212,7 +230,21 @@ finding: nobody acts on a resolved thread. List it under **Notes for you** with 
 
 #### Verify
 
-After the dedupe check, look for the code that proves each remaining candidate wrong:
+After the dedupe check, with at least one candidate, a worktree, and the Agent tool, ask once
+(`AskUserQuestion` when available, recommended answer first): `Verify <n> findings with an
+adversary agent?`
+
+- Yes: dispatch one `claudio-craft:verify-adversary` agent, never a fork: a fork inherits the
+  reasoning that raised the findings.
+  - Code root: the worktree.
+  - Brief and output checks: steps 1, 3, and 4 of `../verify-findings/SKILL.md`. Each claim is
+    its location, defect, and kind only: no reason, severity, or fix.
+  - Map its verdicts: `confirmed` and `plausible` stay, `refuted`, `not relevant`, and `stale`
+    become `dropped`.
+  - An `unverified` claim goes through the checks below.
+- No, no worktree (API code source), or no Agent tool: run the checks below on every candidate.
+
+Checks: look for the code that proves the candidate wrong.
 
 - Reachability: trace the faulty code back to an entry point at `headRefOid`.
   - An entry point (route, exported function, event, queue, or schedule trigger) is reachable
@@ -316,6 +348,31 @@ A `plausible` finding asks instead of asserting:
 - Fix: retry only 5xx and timeouts, and cap the attempts
 ```
 
+A confirmed finding may end with a committable suggestion block when all of these hold:
+
+- it replaces lines inside one hunk, the same lines the comment is anchored to
+- it is 5 lines or fewer
+- committing it fixes the issue entirely, with no follow-up step
+
+Otherwise the Fix line describes the change and no block is added.
+
+````markdown
+🟠 high: invoice lookup has no ownership check
+
+- Risk: `userId` comes from the query string and is used without an ownership check
+- Impact: any user can read another user's invoices
+- Fix: scope the lookup to `current_user`
+
+```suggestion
+invoice = current_user.invoices.find(params[:id])
+```
+````
+
+A reference to code outside the diff (a follow-up, a quoted repository rule) is a permalink
+pinned to the head, with one line of context on each side:
+`https://github.com/<owner>/<repo>/blob/<headRefOid>/<path>#L<start>-L<end>`. Never a branch
+name: the link must keep pointing at the reviewed code.
+
 The summary comment is for the PR author, not a log of the review:
 
 - Verdict in one line: `Blocking: <reason>`, `Non-blocking: <reason>`, or `No issues found`.
@@ -390,9 +447,12 @@ gh api repos/<owner>/<repo>/pulls/<pr>/comments/<id>/replies --input reply-N.jso
 `body` is required with `event: COMMENT`. It is the approved summary, then the approved
 description draft. With neither approved, use `Inline comments at <headRefOid>`.
 
-Before posting, check that every inline `line` falls inside a hunk of `gh pr diff`. GitHub rejects
-the whole review if one line is outside the diff: nothing is posted, so report which comment and
-ask whether to fold it into the summary. Report the URL of the review and of each reply.
+A comment over several lines (a multi-line suggestion block included) adds
+`"start_line": <first>, "start_side": "RIGHT"`, with `line` as the last line.
+
+Before posting, check that every inline `line` and `start_line` falls inside a hunk of
+`gh pr diff`. GitHub rejects the whole review if one line is outside the diff: nothing is posted,
+so report which comment and ask whether to fold it into the summary. Report the URL of the review and of each reply.
 
 ## Red flags
 
@@ -414,4 +474,8 @@ ask whether to fold it into the summary. Report the URL of the review and of eac
 - A finding without risk, impact, and fix.
 - A finding drafted as a claim without a **confirmed** verdict.
 - Inline comments anchored to a stale commit.
+- A repository rule finding that does not quote the rule.
+- A suggestion block that does not fix the issue entirely.
+- Sending the adversary a claim with its reason, severity, or fix, or dispatching it as a fork.
+- A link to code outside the diff pinned to a branch instead of `headRefOid`.
 - Resolving `{owner}`/`{repo}` from the current directory when the PR lives elsewhere.
